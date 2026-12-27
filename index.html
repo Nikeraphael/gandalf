@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101513"><title>gandalf. 1.0.4 · Dein digitaler Notenmanager</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101513"><title>gandalf. 1.0.5 · Dein digitaler Notenmanager</title>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="180.png">
 <style>
 *{box-sizing:border-box}body{--bg:#101513;--panel:#19221e;--pad:#25332d;--line:#314139;--fg:#f7f7ef;--mut:#b5c3bb;--green:#b5ef98;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color-scheme:dark;margin:auto;width:min(960px,92%);padding:10px 0 42px}
@@ -27,8 +27,8 @@ details[open]>.subjectLine:before{transform:rotate(45deg)}
 .light .passed{background:#1d4032;border-radius:16px}.light .passed small{color:#d7e6dc}.light .failed{color:#bb2731}
 .brand{display:flex;align-items:center;gap:12px}.version{background:var(--pad);color:var(--green);font-size:12px;font-weight:bold;border-radius:20px;padding:4px 9px}
 @media(max-width:425px){.brand{align-items:flex-start;flex-direction:column;gap:0}.version{padding:0;background:none;margin-top:-3px}}
-.eyebrow{overflow-wrap:anywhere}</style></head>
-<body><header><div class="brand"><button class="logo" onclick="go(0)">gandalf<span>.</span></button><small class="version">v1.0.4</small></div><div class="row" id="nav"></div></header>
+.eyebrow{overflow-wrap:anywhere}.targetResults{border-top:1px solid var(--line);margin-top:28px;padding-top:24px}.targetResults .item b{text-align:right}.targetResults .item span{flex:none}.targetResults>small{display:block;margin-top:12px}</style></head>
+<body><header><div class="brand"><button class="logo" onclick="go(0)">gandalf<span>.</span></button><small class="version">v1.0.5</small></div><div class="row" id="nav"></div></header>
 <div id="update"></div><main></main><footer></footer><div id="note" role="status"></div>
 <template id="drawing">
 <svg class="art" viewBox="0 0 380 240" xmlns="http://www.w3.org/2000/svg">
@@ -87,7 +87,7 @@ function render(){
 document.body.classList.toggle('light',db.theme==='Hell'||db.theme==='System'&&matchMedia('(prefers-color-scheme:light)').matches)
 if(!db.ids.includes(subject))subject=db.ids[0]
 $('#nav').innerHTML=page?btn(icon(0)+' Hauptmenü','go(0)'):btn(icon(6)+(db.alias?esc(db.alias.slice(0,2).toUpperCase()):'Einstellungen'),'go(6)')
-$('footer').innerHTML='gandalf. · Version 1.0.4 · '+(onlineReady?'Offline bereit':'Lokale Notenverwaltung')
+$('footer').innerHTML='gandalf. · Version 1.0.5 · '+(onlineReady?'Offline bereit':'Lokale Notenverwaltung')
 let total=mean(db.ids.map(i=>avg(marks(i))).filter(Number.isFinite))
 main.innerHTML=`<section class="hero ${page?'':'home'}"><div><div class="eyebrow">${!page&&db.alias?'Hallo '+esc(db.alias)+' · ':''}${db.cl}. Klasse · ${yr(db.year)}</div><h1>${edit>=0?'Note bearbeiten':names[page]}</h1>${page?'':`<div class="stats"><div title="Mittelwert der ungerundeten Fachschnitte"><strong>${fmt(total)}</strong><small>Gesamtschnitt</small></div><div><strong>${db.marks.filter(m=>db.ids.includes(m.s)).length}</strong><small>${db.marks.length===1?'Note':'Noten'}</small></div><div><strong>${db.ids.length}</strong><small>Fächer</small></div></div>`}</div>${art(page)}</section>`+[home,overview,entry,historyView,qa,planner,settings][page]()
 if(broken)main.insertAdjacentHTML('afterbegin','<p>Speicher nicht verfügbar. Änderungen können verloren gehen.</p>')
@@ -104,8 +104,28 @@ const choose=()=>`<label>Fach${sel('subject',db.ids,subject,nameOf,'subject=+thi
 function historyView(){
 let a=marks(subject),points=a.map((m,i)=>[40+480*(a.length===1?.5:i/(a.length-1)),25+40*(avg(a.slice(0,i+1))-1)])
 return `<div class="card">${choose()}<p>Gewichteter Schnitt nach jeder Leistung</p>${!a.length?btn('Erste Note eingeben','go(2)','primary'):`<svg class="chart" viewBox="0 0 560 268" aria-label="Notenverlauf"><g fill="currentColor">${grades.map((g,i)=>`<path d="M32 ${25+i*40}h500" stroke="var(--line)"/><text x="6" y="${31+i*40}">${g}</text>`).join('')}<polyline points="${points.join(' ')}" fill="none" stroke="var(--green)" stroke-width="4"/>${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5"><title>${date(a[i].d)} · ${fmt(avg(a.slice(0,i+1)))}</title></circle>`).join('')}<text x="28" y="258">${date(a[0].d)}</text><text x="530" y="258" text-anchor="end">${date(a.at(-1).d)}</text></g></svg>${a.map((m,i)=>`<div class="row item"><small>${date(m.d)}</small><div class="grow">${esc(m.t)||m.k} · ${m.g} (${m.w}×)</div><b>Ø ${fmt(avg(a.slice(0,i+1)))}</b></div>`).reverse().join('')}`}</div>`}
+function targetExample(points,weight,goal,n,w){
+ // A mean exactly halfway to the next grade rounds up. Use integer arithmetic.
+ const limit=Math.floor(((2*goal+1)*(weight+n*w)-2*points-1)/(2*w))
+ if(limit<n)return 'Nicht erreichbar'
+ const total=Math.min(6*n,limit)
+ const notes=Array.from({length:n},(_,i)=>Math.floor((total+i)/n))
+ return notes.join(' und ')+(total===n?'':' oder besser')
+}
+function goalResults(goal){
+ const a=marks(subject)
+ const rows=[[1,1],[1,2],[1,3],[2,1],[3,1]].map(([n,w])=>{
+ const label=n===1?['','Einfach','Doppelt','Dreifach'][w]+' gewichtet':n+' × einfach'
+ return `<div class="row item spread"><span>${label}</span><b>${targetExample(sum(a),wt(a),goal,n,w)}</b></div>`
+ }).join('')
+ return `<section class="targetResults"><h2>Diese Leistungen reichen für dein Ziel</h2>${Math.round(avg(a))<=goal?'<p class="muted">Du bist bereits im Zielbereich.</p>':''}${rows}<small>Die Prognose rundet den gewichteten Schnitt auf eine ganze Note. ${goal<6?'Für dein Ziel muss der Schnitt unter '+fmt(goal+0.5)+' liegen.':''} Die tatsächliche Zeugnisnote kann abweichen.</small></section>`
+}
+function goalForm(goal){
+ const selected=goal?Math.round(goal):2
+ return `<form onsubmit="event.preventDefault();db.goals[subject]=+$('#goal').value;save();render()"><label>Gewünschte Zeugnisnote${sel('goal',grades,selected,undefined,"$('#targetPreview').innerHTML=goalResults(+this.value)")}</label><div class="row actions"><button class="primary">Ziel speichern</button>${goal?btn('Ziel löschen','delete db.goals[subject];save();render()'):''}</div></form><div id="targetPreview">${goal?goalResults(selected):''}</div>`
+}
 function planner(){let a=marks(subject),b=sim.filter(m=>m.s===subject),v=avg([...a,...b]),goal=db.goals[subject]
-return `<div class="tabs">${['Notensimulator','Notenziele'].map((t,i)=>btn(t,'tab='+i+';render()',tab===i?'active':'')).join('')}</div><div class="card">${choose()}<p>Aktueller Schnitt　<b>${fmt(avg(a))}</b></p>`+(!tab?`<div class="grid"><label>Fiktive Note${sel('sg',grades,2)}</label><label>Gewichtung${sel('sw',weights,1,x=>x+'×')}</label></div><div class="row actions">${btn('+ Simulieren',"sim.push({s:subject,g:+$('#sg').value,w:+$('#sw').value});render()",'primary')}${btn('Zurücksetzen','sim=sim.filter(m=>m.s!==subject);render()')}</div><p class="muted">Fiktive Noten gelten nur für diese Sitzung und verändern deine echten Noten nicht.</p>${b.map(m=>`<div class="row item spread">Note ${m.g} · ${m.w}× ${btn('Entfernen','sim.splice('+sim.indexOf(m)+',1);render()')}</div>`).join('')}<p class="big">Neuer Schnitt ${fmt(v)}</p>Prognose ${Math.round(v)||'–'}`:`<form onsubmit="event.preventDefault();db.goals[subject]=+$('#goal').value;save();render()"><label>Gewünschter Schnitt oder besser<input required id="goal" type="number" min="1" max="6" step=".01" value="${goal||2.49}"></label><div class="row actions"><button class="primary">Ziel speichern</button>${goal?btn('Ziel löschen','delete db.goals[subject];save();render()'):''}</div></form>${goal?`<p>${avg(a)<=goal?'Ziel erreicht. So bleibst du im Zielbereich.':'Diese Leistungen reichen für dein Ziel.'}</p>${[[1,1],[1,2],[1,3],[2,1],[3,1]].map(([n,w])=>{let limit=Math.floor((Math.round(goal*100)*(wt(a)+n*w)-100*sum(a))/(100*w)),total=Math.min(6*n,limit);return `<div class="row item spread"><span>${n} × ${w}-fach</span><b>${limit<n?'Nicht erreichbar':Array.from({length:n},(_,i)=>Math.floor((total+i)/n)).join(' und ')+' oder besser'}</b></div>`}).join('')}<small>Beispiele mit ganzzahligen Noten. Berechnet mit dem ungerundeten Schnitt.</small>`:''}`)+'</div>'}
+return `<div class="tabs">${['Notensimulator','Notenziele'].map((t,i)=>btn(t,'tab='+i+';render()',tab===i?'active':'')).join('')}</div><div class="card">${choose()}<p>Aktueller Schnitt　<b>${fmt(avg(a))}</b></p>`+(!tab?`<div class="grid"><label>Fiktive Note${sel('sg',grades,2)}</label><label>Gewichtung${sel('sw',weights,1,x=>x+'×')}</label></div><div class="row actions">${btn('+ Simulieren',"sim.push({s:subject,g:+$('#sg').value,w:+$('#sw').value});render()",'primary')}${btn('Zurücksetzen','sim=sim.filter(m=>m.s!==subject);render()')}</div><p class="muted">Fiktive Noten gelten nur für diese Sitzung und verändern deine echten Noten nicht.</p>${b.map(m=>`<div class="row item spread">Note ${m.g} · ${m.w}× ${btn('Entfernen','sim.splice('+sim.indexOf(m)+',1);render()')}</div>`).join('')}<p class="big">Neuer Schnitt ${fmt(v)}</p>Prognose ${Math.round(v)||'–'}`:goalForm(goal))+'</div>'}
 
 let editingQA=false
 function choices(){
@@ -167,7 +187,7 @@ return `<div class="card"><h2>Schule</h2>${school()}<p class="muted">Änderungen
 <details><summary>QA-Prüfungsfächer</summary>${choices()}</details>
 <details><summary>Darstellung</summary>${sel('theme',['Dunkel','Hell','System'],db.theme,undefined,'db.theme=this.value;save();render()')}</details>
 <details><summary>Datensicherung</summary><p>Letzter Export gestartet am ${db.last?date(db.last):'–'}</p><p>Die Datei enthält deine Noten im Klartext. Speichere sie an einem privaten Ort.</p>${btn('Sicherung erstellen','backup()','primary')}<label>Aus Sicherung wiederherstellen<input type="file" accept=".json" onchange="restore(this.files[0])"></label><p>${btn('Alle Daten zurücksetzen','resetAll()')}</p></details>
-<details><summary>Über gandalf. · Version 1.0.4</summary><p>Lege unter „Note eingeben“ deine Leistungen an. Tippe in der Übersicht auf ein Fach, um Noten zu ändern oder zu löschen. Der Gesamtschnitt gewichtet alle aktiven Fächer mit Noten gleich.</p><p>Die App sendet keine Noten an einen Server. Beim Laden oder Aktualisieren erhält der Webhost Verbindungsdaten. Wenn du Websitedaten löschst oder die App entfernst, können lokale Noten verloren gehen.</p><p>Ab Version 1.0.4 ist Wirtschaft und Beruf ein Pflichtfach. Bei der Ersteinrichtung wählst du alle weiteren Fächer selbst aus.</p>${btn('Nach Updates suchen','checkUpdate()')}</details>`}
+<details><summary>Über gandalf. · Version 1.0.5</summary><p>Lege unter „Note eingeben“ deine Leistungen an. Tippe in der Übersicht auf ein Fach, um Noten zu ändern oder zu löschen. Der Gesamtschnitt gewichtet alle aktiven Fächer mit Noten gleich.</p><p>Die App sendet keine Noten an einen Server. Beim Laden oder Aktualisieren erhält der Webhost Verbindungsdaten. Wenn du Websitedaten löschst oder die App entfernst, können lokale Noten verloren gehen.</p><p>In Version 1.0.5 kannst du im Notenplaner deine gewünschte Zeugnisnote auswählen.</p>${btn('Nach Updates suchen','checkUpdate()')}</details>`}
 function keep(){save();render();$('details').open=true}
 function move(n,d){db.ids.splice(n+d,0,db.ids.splice(n,1)[0]);keep()}
 function hideSubject(i){if(requiredIds.includes(i))return;if(db.ids.length<2)return msg('Ein Fach muss aktiv bleiben.');db.ids=db.ids.filter(x=>x!==i);keep()}
@@ -185,5 +205,5 @@ function activate(){if(confirm('Ungespeicherte Eingaben gehen verloren. Jetzt ne
 async function checkUpdate(){if(!reg)return msg('Updates benötigen die installierbare HTTPS-Version.');try{await reg.update();offer();if(!reg.waiting)msg(reg.installing?'Update wird geladen':'Kein neues Update gefunden')}catch{msg('Updateprüfung derzeit nicht möglich.')}}
 if(db.ready)render();else setup()
 if('serviceWorker' in navigator&&location.protocol!=='file:'&&/\/(index.html)?$/.test(location.pathname)){
-navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{reg=r;offer();const monitor=()=>reg.installing?.addEventListener('statechange',()=>setTimeout(offer,150));monitor();reg.addEventListener('updatefound',monitor);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});return navigator.serviceWorker.ready}).then(()=>{onlineReady=true;$('footer').textContent='gandalf. · Version 1.0.4 · Offline bereit'}).catch(()=>msg('Offline-Speicherung nicht verfügbar.'))}
+navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{reg=r;offer();const monitor=()=>reg.installing?.addEventListener('statechange',()=>setTimeout(offer,150));monitor();reg.addEventListener('updatefound',monitor);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});return navigator.serviceWorker.ready}).then(()=>{onlineReady=true;$('footer').textContent='gandalf. · Version 1.0.5 · Offline bereit'}).catch(()=>msg('Offline-Speicherung nicht verfügbar.'))}
 </script></body></html>
