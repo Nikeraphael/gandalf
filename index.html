@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101513"><title>gandalf. 1.0.5 · Dein digitaler Notenmanager</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101513"><title>gandalf. 1.0.10 · Dein digitaler Notenmanager</title>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="180.png">
 <style>
 *{box-sizing:border-box}body{--bg:#101513;--panel:#19221e;--pad:#25332d;--line:#314139;--fg:#f7f7ef;--mut:#b5c3bb;--green:#b5ef98;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color-scheme:dark;margin:auto;width:min(960px,92%);padding:10px 0 42px}
@@ -27,9 +27,12 @@ details[open]>.subjectLine:before{transform:rotate(45deg)}
 .light .passed{background:#1d4032;border-radius:16px}.light .passed small{color:#d7e6dc}.light .failed{color:#bb2731}
 .brand{display:flex;align-items:center;gap:12px}.version{background:var(--pad);color:var(--green);font-size:12px;font-weight:bold;border-radius:20px;padding:4px 9px}
 @media(max-width:425px){.brand{align-items:flex-start;flex-direction:column;gap:0}.version{padding:0;background:none;margin-top:-3px}}
-.eyebrow{overflow-wrap:anywhere}.targetResults{border-top:1px solid var(--line);margin-top:28px;padding-top:24px}.targetResults .item b{text-align:right}.targetResults .item span{flex:none}.targetResults>small{display:block;margin-top:12px}</style></head>
-<body><header><div class="brand"><button class="logo" onclick="go(0)">gandalf<span>.</span></button><small class="version">v1.0.5</small></div><div class="row" id="nav"></div></header>
-<div id="update"></div><main></main><footer></footer><div id="note" role="status"></div>
+.eyebrow{overflow-wrap:anywhere}.targetResults{border-top:1px solid var(--line);margin-top:28px;padding-top:24px}.targetResults .item b{text-align:right}.targetResults .item span{flex:none}.targetResults>small{display:block;margin-top:12px}dialog{background:var(--panel);color:var(--fg);width:min(440px,92vw);border:1px solid var(--line);border-radius:20px;padding:22px;overflow-wrap:anywhere}dialog::backdrop{background:#0009}dialog label{margin:14px 0}.retryCard{overflow-wrap:anywhere;padding:16px}.retryCard summary>.row{margin:12px 0 4px}.blockTitle{display:block;font-size:19px;margin:6px 0}.retryCard table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.retryCard th,.retryCard td{text-align:center;border-bottom:1px solid var(--line);padding:8px 0}.retryCard th{font-size:13px;color:var(--mut)}.retryCard button,.item>button{margin-top:12px}@media(max-width:540px){.retryCard{padding:10px}.retryCard th{font-size:11px}.tabs button{font-size:13px}} #editRetry{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}#editRetry[hidden]{display:none}
+.retryCard th{padding:9px 2px;vertical-align:bottom}.retryCard td:nth-child(3){font-weight:700}
+@media(max-width:480px){.retryCard table{table-layout:fixed}.retryCard th{padding-inline:1px;font-size:clamp(10px,2.95vw,12px);overflow-wrap:anywhere}.retryCard th:last-child{width:24%}.retryCard th:nth-child(4){width:17%}}
+</style></head>
+<body><header><div class="brand"><button class="logo" onclick="go(0)">gandalf<span>.</span></button><small class="version">v1.0.10</small></div><div class="row" id="nav"></div></header>
+<div id="update"></div><main></main><dialog id="retryDialog"></dialog><footer></footer><div id="note" role="status"></div>
 <template id="drawing">
 <svg class="art" viewBox="0 0 380 240" xmlns="http://www.w3.org/2000/svg">
 <circle cx="200" cy="122" r="112" fill="#427456" opacity=".6"/>
@@ -69,8 +72,8 @@ db=ensureRequired(db||fresh())
 let page=0,subject=db.ids[0],edit=-1,tab=0,sim=[],timer,reg,onlineReady=false
 function msg(t){$('#note').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#note').textContent='',3500)}
 function save(){try{if(broken)throw Error();localStorage.setItem(key,JSON.stringify(db));return true}catch{alert('Speichern fehlgeschlagen. Sichere deine Eingaben per Export und prüfe den Gerätespeicher.');return false}}
-const nameOf=i=>subjects.concat(db.custom)[i],sn=i=>esc(nameOf(i)), marks=i=>db.marks.filter(m=>m.s==i).sort((a,b)=>a.d.localeCompare(b.d)), sum=a=>a.reduce((n,m)=>n+m.g*m.w,0),wt=a=>a.reduce((n,m)=>n+m.w,0),avg=a=>sum(a)/wt(a),mean=a=>a.reduce((s,n)=>s+n,0)/a.length
-function go(i){editingQA=false;if(i===5)tab=0;page=i;edit=-1;render();scrollTo(0,0)}
+const nameOf=i=>subjects.concat(db.custom)[i],sn=i=>esc(nameOf(i)), marks=i=>db.marks.filter(m=>m.s==i).sort((a,b)=>a.d.localeCompare(b.d)), sum=a=>a.reduce((n,m)=>n+effective(m)*m.w,0),wt=a=>a.reduce((n,m)=>n+m.w,0),avg=a=>sum(a)/wt(a),mean=a=>a.reduce((s,n)=>s+n,0)/a.length
+function go(i){if(i===5){retryFilter='all';onlyChanges=false}editingQA=false;if(i===5)tab=0;page=i;edit=-1;render();scrollTo(0,0)}
 function art(i){
 if(!i)return $('#drawing').innerHTML
 let motifs=[
@@ -87,7 +90,7 @@ function render(){
 document.body.classList.toggle('light',db.theme==='Hell'||db.theme==='System'&&matchMedia('(prefers-color-scheme:light)').matches)
 if(!db.ids.includes(subject))subject=db.ids[0]
 $('#nav').innerHTML=page?btn(icon(0)+' Hauptmenü','go(0)'):btn(icon(6)+(db.alias?esc(db.alias.slice(0,2).toUpperCase()):'Einstellungen'),'go(6)')
-$('footer').innerHTML='gandalf. · Version 1.0.5 · '+(onlineReady?'Offline bereit':'Lokale Notenverwaltung')
+$('footer').innerHTML='gandalf. · Version 1.0.10 · '+(onlineReady?'Offline bereit':'Lokale Notenverwaltung')
 let total=mean(db.ids.map(i=>avg(marks(i))).filter(Number.isFinite))
 main.innerHTML=`<section class="hero ${page?'':'home'}"><div><div class="eyebrow">${!page&&db.alias?'Hallo '+esc(db.alias)+' · ':''}${db.cl}. Klasse · ${yr(db.year)}</div><h1>${edit>=0?'Note bearbeiten':names[page]}</h1>${page?'':`<div class="stats"><div title="Mittelwert der ungerundeten Fachschnitte"><strong>${fmt(total)}</strong><small>Gesamtschnitt</small></div><div><strong>${db.marks.filter(m=>db.ids.includes(m.s)).length}</strong><small>${db.marks.length===1?'Note':'Noten'}</small></div><div><strong>${db.ids.length}</strong><small>Fächer</small></div></div>`}</div>${art(page)}</section>`+[home,overview,entry,historyView,qa,planner,settings][page]()
 if(broken)main.insertAdjacentHTML('afterbegin','<p>Speicher nicht verfügbar. Änderungen können verloren gehen.</p>')
@@ -95,15 +98,36 @@ if(broken)main.insertAdjacentHTML('afterbegin','<p>Speicher nicht verfügbar. Ä
 function home(){return `<div class="menu">${[1,2,3,4,5,6].filter(i=>i!==4||db.show).map(i=>btn(`<span class="badge">${icon(i)}</span><span><b>${names[i]}</b><small>${sub[i]}</small></span>${icon(7)}`,'go('+i+')','tile')).join('')}</div>`}
 function overview(){return `<div class="row spread"><h2>Meine Fächer</h2>${btn('+ Note eingeben','go(2)','primary')}</div>`+db.ids.map(i=>{
 let a=marks(i),v=avg(a)
-return `<details><summary class="subjectLine"><span class="grow">${sn(i)}<small class="block">${a.length?a.map(m=>m.g).join(' · '):'Noch keine Noten'}</small></span><span class="subjectMean"><small>Ø</small> ${fmt(v)}</span></summary>${a.reverse().map(m=>`<div class="row item"><b class="big">${m.g}</b><div class="grow">${esc(m.t)||m.k}<small class="block">${date(m.d)} · ${m.k} · ${m.w}×</small></div>${btn('Bearbeiten','edit='+db.marks.indexOf(m)+';page=2;render();scrollTo(0,0)')}</div>`).join('')}<div class="row actions">${btn('+ Note','subject='+i+';go(2)')}</div></details>`}).join('')}
+return `<details><summary class="subjectLine"><span class="grow">${sn(i)}<small class="block">${a.length?a.map(effective).join(' · '):'Noch keine Noten'}</small></span><span class="subjectMean"><small>Ø</small> ${fmt(v)}</span></summary>${a.reverse().map(gradeRow).join('')}<div class="row actions">${btn('+ Note','subject='+i+';go(2)')}</div></details>`}).join('')}
+function editRetryFields(m){
+ if(edit<0||!retriesEnabled())return ''
+ return `<section id="editRetry" ${canRecord(m)?'':'hidden'}><h3>${m.retry?'Wiederholung bearbeiten':'Wiederholung eintragen'}</h3>
+ <p class="muted">Die erste Note und die Wiederholung zählen zusammen als ein Leistungsnachweis.</p>
+ <div class="grid"><label>2. Versuch<select id="retryGrade" ${m.retry?'required':''}>${m.retry?'':'<option value="">Noch nicht wiederholt</option>'}${opts(grades,m.retry?.g)}</select></label>
+ <label>Datum der Wiederholung<input type="date" id="retryDate" min="${m.d}" value="${m.retry?.d||[today(),m.d].sort().pop()}" ${m.retry?'required':'disabled'}></label></div>
+ <p id="newGrade" aria-live="polite">${m.retry?'Neue Note '+effective(m):''}</p></section>`
+}
+function updateRetryFields(){
+ const panel=$('#editRetry')
+ if(!panel)return
+ const m=db.marks[edit],r=$('#retryGrade'),d=$('#retryDate')
+ panel.hidden=!canRecord({...m,s:+$('#s').value})
+ r.disabled=panel.hidden
+ d.disabled=panel.hidden||!r.value
+ d.required=!d.disabled
+ d.min=$('#d').value
+ $('#newGrade').textContent=r.value&&$('#g').value?'Neue Note '+combined(+$('#g').value,+r.value):''
+}
 function entry(){let m=db.marks[edit]||{s:subject,d:today(),g:'',w:1,k:kinds[0]}
-return `<form class="card" onsubmit="submitMark(event)"><div class="grid"><label>Fach${sel('s',db.ids,m.s,nameOf)}</label><label>Datum<input type="date" id="d" required value="${m.d}"></label><label>Note<select required id="g"><option value="">Bitte wählen</option>${opts(grades,m.g)}</select></label><label>Gewichtung${sel('w',weights,m.w,x=>['Einfach','Doppelt','Dreifach'][x-1])}</label><label>Leistungsart${sel('k',kinds,m.k)}</label><label>Thema (optional)<input id="t" maxlength="100" placeholder="z. B. Prozentrechnung" value="${esc(m.t)}"></label></div><div class="row actions"><button class="primary">Note speichern</button>${btn('Abbrechen','go(1)')}${edit>=0?btn('Note löschen','removeMark()'):''}</div></form>`}
-function submitMark(e){e.preventDefault();let [s,d,g,w,k,t]=['s','d','g','w','k','t'].map(i=>$('#'+i).value);subject=+s;resetExtra();db.marks[edit<0?db.marks.length:edit]={s:+s,d,g:+g,w:+w,k,t:t.trim()};let ok=save();go(1);if(ok)msg('Note gespeichert')}
+return `<form class="card" onsubmit="submitMark(event)" onchange="updateRetryFields()"><div class="grid"><label>Fach${sel('s',db.ids,m.s,nameOf)}</label><label>Datum<input type="date" id="d" required value="${m.d}"></label><label>${edit>=0&&retriesEnabled()?"Note (1. Versuch)":"Note"}<select required id="g"><option value="">Bitte wählen</option>${opts(grades,m.g)}</select></label><label>Gewichtung${sel('w',weights,m.w,x=>['Einfach','Doppelt','Dreifach'][x-1])}</label><label>Leistungsart${sel('k',kinds,m.k)}</label><label>Thema (optional)<input id="t" maxlength="100" placeholder="z. B. Prozentrechnung" value="${esc(m.t)}"></label></div>${editRetryFields(m)}<div class="row actions"><button class="primary">Note speichern</button>${btn('Abbrechen','go(1)')}${edit>=0?btn('Note löschen','removeMark()'):''}</div></form>`}
+function submitMark(e){e.preventDefault();let [s,d,g,w,k,t]=['s','d','g','w','k','t'].map(i=>$('#'+i).value);let retry=db.marks[edit]?.retry;
+if(edit>=0&&canRecord({s:+s,retry})&&$('#retryGrade')?.value)retry={g:+$('#retryGrade').value,d:$('#retryDate').value};
+if(retry&&d>retry.d)return msg('Der Erstversuch darf nicht nach der Wiederholung liegen.');subject=+s;resetExtra();db.marks[edit<0?db.marks.length:edit]={s:+s,d,g:+g,w:+w,k,t:t.trim(),retry};let ok=save();go(1);document.querySelectorAll('main details')[db.ids.indexOf(subject)].open=true;if(ok)msg('Note gespeichert')}
 function removeMark(){if(confirm('Diese Note löschen?')){resetExtra();db.marks.splice(edit,1);save();go(1)}}
 const choose=()=>`<label>Fach${sel('subject',db.ids,subject,nameOf,'subject=+this.value;render()')}</label>`
 function historyView(){
-let a=marks(subject),points=a.map((m,i)=>[40+480*(a.length===1?.5:i/(a.length-1)),25+40*(avg(a.slice(0,i+1))-1)])
-return `<div class="card">${choose()}<p>Gewichteter Schnitt nach jeder Leistung</p>${!a.length?btn('Erste Note eingeben','go(2)','primary'):`<svg class="chart" viewBox="0 0 560 268" aria-label="Notenverlauf"><g fill="currentColor">${grades.map((g,i)=>`<path d="M32 ${25+i*40}h500" stroke="var(--line)"/><text x="6" y="${31+i*40}">${g}</text>`).join('')}<polyline points="${points.join(' ')}" fill="none" stroke="var(--green)" stroke-width="4"/>${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5"><title>${date(a[i].d)} · ${fmt(avg(a.slice(0,i+1)))}</title></circle>`).join('')}<text x="28" y="258">${date(a[0].d)}</text><text x="530" y="258" text-anchor="end">${date(a.at(-1).d)}</text></g></svg>${a.map((m,i)=>`<div class="row item"><small>${date(m.d)}</small><div class="grow">${esc(m.t)||m.k} · ${m.g} (${m.w}×)</div><b>Ø ${fmt(avg(a.slice(0,i+1)))}</b></div>`).reverse().join('')}`}</div>`}
+let a=timeline(subject),points=a.map((m,i)=>[40+480*(a.length===1?.5:i/(a.length-1)),25+40*(a[i].average-1)])
+return `<div class="card">${choose()}<p>Gewichteter Schnitt nach jeder Leistung</p>${!a.length?btn('Erste Note eingeben','go(2)','primary'):`<svg class="chart" viewBox="0 0 560 268" aria-label="Notenverlauf"><g fill="currentColor">${grades.map((g,i)=>`<path d="M32 ${25+i*40}h500" stroke="var(--line)"/><text x="6" y="${31+i*40}">${g}</text>`).join('')}<polyline points="${points.join(' ')}" fill="none" stroke="var(--green)" stroke-width="4"/>${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5"><title>${date(a[i].d)} · ${fmt(a[i].average)}</title></circle>`).join('')}<text x="28" y="258">${date(a[0].d)}</text><text x="530" y="258" text-anchor="end">${date(a.at(-1).d)}</text></g></svg>${a.map((m,i)=>`<div class="row item"><small>${date(m.d)}</small><div class="grow">${esc(m.t)||m.k} · ${m.g} (${m.w}×)</div><b>Ø ${fmt(a[i].average)}</b></div>`).reverse().join('')}`}</div>`}
 function targetExample(points,weight,goal,n,w){
  // A mean exactly halfway to the next grade rounds up. Use integer arithmetic.
  const limit=Math.floor(((2*goal+1)*(weight+n*w)-2*points-1)/(2*w))
@@ -124,8 +148,101 @@ function goalForm(goal){
  const selected=goal?Math.round(goal):2
  return `<form onsubmit="event.preventDefault();db.goals[subject]=+$('#goal').value;save();render()"><label>Gewünschte Zeugnisnote${sel('goal',grades,selected,undefined,"$('#targetPreview').innerHTML=goalResults(+this.value)")}</label><div class="row actions"><button class="primary">Ziel speichern</button>${goal?btn('Ziel löschen','delete db.goals[subject];save();render()'):''}</div></form><div id="targetPreview">${goal?goalResults(selected):''}</div>`
 }
-function planner(){let a=marks(subject),b=sim.filter(m=>m.s===subject),v=avg([...a,...b]),goal=db.goals[subject]
-return `<div class="tabs">${['Notensimulator','Notenziele'].map((t,i)=>btn(t,'tab='+i+';render()',tab===i?'active':'')).join('')}</div><div class="card">${choose()}<p>Aktueller Schnitt　<b>${fmt(avg(a))}</b></p>`+(!tab?`<div class="grid"><label>Fiktive Note${sel('sg',grades,2)}</label><label>Gewichtung${sel('sw',weights,1,x=>x+'×')}</label></div><div class="row actions">${btn('+ Simulieren',"sim.push({s:subject,g:+$('#sg').value,w:+$('#sw').value});render()",'primary')}${btn('Zurücksetzen','sim=sim.filter(m=>m.s!==subject);render()')}</div><p class="muted">Fiktive Noten gelten nur für diese Sitzung und verändern deine echten Noten nicht.</p>${b.map(m=>`<div class="row item spread">Note ${m.g} · ${m.w}× ${btn('Entfernen','sim.splice('+sim.indexOf(m)+',1);render()')}</div>`).join('')}<p class="big">Neuer Schnitt ${fmt(v)}</p>Prognose ${Math.round(v)||'–'}`:goalForm(goal))+'</div>'}
+const combined=(g,r)=>Math.min(g,Math.floor((g+r)/2))
+const effective=m=>m.retry?combined(m.g,m.retry.g):m.g
+const retriesEnabled=()=>db.cl>=5&&db.cl<=8
+const allowed=i=>retriesEnabled()&&!db.disabledRetries?.includes(i)
+const canRecord=m=>m&&retriesEnabled()&&(m.retry||allowed(m.s))
+let retryFilter='all',onlyChanges=false
+function toggleRetry(i,on){
+ if(!retriesEnabled())return
+ const ids=new Set(db.disabledRetries||[])
+ if(on)ids.delete(i);else ids.add(i)
+ db.disabledRetries=[...ids];save()
+}
+function retryButton(m){
+ if(!canRecord(m))return ''
+ return btn(m.retry?'Wiederholung korrigieren':'Wiederholung eintragen','openRetry('+db.marks.indexOf(m)+')')
+}
+function gradeRow(m){
+ const history=m.retry?`<small class="block">Erstversuch ${m.g} · Wiederholung ${m.retry.g} am ${date(m.retry.d)} · Neue Note ${effective(m)}</small>`:''
+ return `<div class="item"><div class="row"><b class="big">${effective(m)}</b><div class="grow">${esc(m.t)||m.k}<small class="block">${date(m.d)} · ${m.k} · ${m.w}×</small>${history}</div>${btn('Bearbeiten','edit='+db.marks.indexOf(m)+';page=2;render();scrollTo(0,0)')}</div></div>`
+}
+function openRetry(i){
+ const m=db.marks[i],dlg=$('#retryDialog')
+ if(!canRecord(m))return
+ dlg.innerHTML=`<form onsubmit="recordRetry(event,${i})"><h2>Wiederholung ${m.retry?'korrigieren':'eintragen'}</h2><p>${sn(m.s)} · ${esc(m.t)||date(m.d)}<br>Erstversuch ${m.g} · Gewichtung ${m.w}×</p>
+ <label>Datum der Wiederholung<input type="date" id="rd" required min="${m.d}" value="${m.retry?.d||[today(),m.d].sort().pop()}"></label>
+ <label>Note der Wiederholung<select required id="rg" onchange="document.querySelector('#rp').textContent=this.value?'Neue Note '+combined(${m.g},+this.value):''"><option value="">Bitte wählen</option>${opts(grades,m.retry?.g)}</select></label>
+ <p id="rp" aria-live="polite">${m.retry?'Neue Note '+effective(m):''}</p>
+ <small>Es gibt pro Leistungsnachweis einen zweiten Versuch. Auch bei einer schlechteren Note ist er verbraucht.</small>
+ <div class="row actions"><button class="primary">Speichern</button>${btn('Abbrechen',"document.querySelector('#retryDialog').close()")}</div></form>`
+ dlg.showModal()
+}
+function recordRetry(e,i){
+ e.preventDefault()
+ if(!canRecord(db.marks[i]))return
+ let m=db.marks[i],prev=m.retry
+ m.retry={d:$('#rd').value,g:+$('#rg').value}
+ resetExtra()
+ if(!save()){m.retry=prev;return}
+ $('#retryDialog').close()
+ render()
+ if(page===1)document.querySelectorAll('main details')[db.ids.indexOf(m.s)].open=true
+ msg('Wiederholung gespeichert · Neue Note '+effective(m))
+}
+function candidates(){
+ const list=[]
+ for(const s of db.ids){
+  if(!allowed(s)||retryFilter!=='all'&&s!==+retryFilter)continue
+  const a=marks(s),before=avg(a),points=sum(a),weight=wt(a)
+  for(const m of a){
+   if(m.retry||m.g===1)continue
+   const scenarios=grades.map(r=>{
+    const g=combined(m.g,r),after=(points-(m.g-g)*m.w)/weight
+    return {r,g,after,forecast:Math.round(after)}
+   })
+   const best=scenarios[0],change=best.forecast<Math.round(before)
+   if(onlyChanges&&!change)continue
+   list.push({m,before,scenarios,best,change,delta:(m.g-best.g)*m.w/weight})
+  }
+ }
+ return list.sort((a,b)=>b.delta-a.delta||Number(b.change)-Number(a.change))
+}
+function retryPanel(){
+ const list=candidates()
+ return `<label>Fach${sel('filterRetry',['all',...db.ids],retryFilter,i=>i==='all'?'Alle Fächer':nameOf(i),'retryFilter=this.value;render()')}</label>
+ <label class="row"><input type="checkbox" ${onlyChanges?'checked':''} onchange="onlyChanges=this.checked;render()">Nur mit besserer Zeugnisprognose</label>
+ <p class="muted">Sortiert nach der größten möglichen Verbesserung deines Fachschnitts. Jede Wiederholung wird einzeln berechnet. Bei ,5 zählt die bessere Note. Eine Verschlechterung bleibt ohne Einfluss.</p>
+ ${list.length?list.map(retryCard).join(''):'<p>Für diese Auswahl gibt es keine Leistung, mit der du dich noch verbessern kannst.</p>'}
+ <small>Du kannst Wiederholungen in den Einstellungen für einzelne Fächer ausschalten.</small>`
+}
+function retryCard({m,before,scenarios,best,change,delta}){
+ const boundary=scenarios.findIndex(x=>x.forecast>=Math.round(before))
+ const visibleRows=boundary<0?scenarios:scenarios.slice(0,boundary+1)
+ const limit=scenarios.filter(x=>x.forecast===best.forecast).at(-1).r
+ return `<details class="retryCard"><summary><span class="accent">${sn(m.s)} · ${date(m.d)}</span>
+ <span class="blockTitle">${esc(m.t)||'Leistungsnachweis'}</span>
+ <small>${m.k} · Note ${m.g} · ${m.w}-fach gewichtet</small>
+ <div class="row spread wrap"><b>Ø ${fmt(before)} → ${fmt(best.after)}</b><small>Max. ${fmt(delta)} besser</small></div>
+ ${change?`<span class="accent">Zeugnisprognose ${Math.round(before)} → ${best.forecast}</span>`:'<small>Zeugnisprognose bleibt bei '+best.forecast+'</small>'}</summary>
+ <p>${change?'Für die Prognose '+best.forecast+' brauchst du in der Wiederholung eine '+limit+(limit===1?'':' oder besser')+'.':'Die Wiederholung kann deinen Fachschnitt verbessern.'}</p>
+ <table><thead><tr><th>1. Versuch</th><th>2. Versuch</th><th>Neue Note</th><th>Schnitt</th><th>Prognose</th></tr></thead><tbody>${visibleRows.map(x=>`<tr><td>${m.g}</td><td>${x.r}</td><td>${x.g}</td><td>${fmt(x.after)}</td><td>${x.forecast}</td></tr>`).join('')}</tbody></table>
+ ${retryButton(m)}</details>`
+}
+function timeline(i){
+ const events=marks(i).flatMap(m=>[{...m,retry:null},...(m.retry?[{...m,d:m.retry.d,t:'Wiederholung · '+(m.t||m.k),g:effective(m),delta:effective(m)-m.g}]:[])]).sort((a,b)=>a.d.localeCompare(b.d))
+ let points=0,weight=0
+ for(const m of events){
+  points+=(m.delta??m.g)*m.w
+  if(m.delta===undefined)weight+=m.w
+  m.average=points/weight
+ }
+ return events
+}
+
+function planner(){if(tab===2&&!retriesEnabled())tab=0;let a=marks(subject),b=sim.filter(m=>m.s===subject),v=avg([...a,...b]),goal=db.goals[subject]
+return `<div class="tabs">${['Notensimulator','Notenziele','Proben wiederholen'].slice(0,retriesEnabled()?3:2).map((t,i)=>btn(t,'tab='+i+';render()',tab===i?'active':'')).join('')}</div><div class="card">${tab===2?retryPanel():`${choose()}<p>Aktueller Schnitt　<b>${fmt(avg(a))}</b></p>`+(!tab?`<div class="grid"><label>Fiktive Note${sel('sg',grades,2)}</label><label>Gewichtung${sel('sw',weights,1,x=>x+'×')}</label></div><div class="row actions">${btn('+ Simulieren',"sim.push({s:subject,g:+$('#sg').value,w:+$('#sw').value});render()",'primary')}${btn('Zurücksetzen','sim=sim.filter(m=>m.s!==subject);render()')}</div><p class="muted">Fiktive Noten gelten nur für diese Sitzung und verändern deine echten Noten nicht.</p>${b.map(m=>`<div class="row item spread">Note ${m.g} · ${m.w}× ${btn('Entfernen','sim.splice('+sim.indexOf(m)+',1);render()')}</div>`).join('')}<p class="big">Neuer Schnitt ${fmt(v)}</p>Prognose ${Math.round(v)||'–'}`:goalForm(goal))}</div>`}
 
 let editingQA=false
 function choices(){
@@ -187,7 +304,8 @@ return `<div class="card"><h2>Schule</h2>${school()}<p class="muted">Änderungen
 <details><summary>QA-Prüfungsfächer</summary>${choices()}</details>
 <details><summary>Darstellung</summary>${sel('theme',['Dunkel','Hell','System'],db.theme,undefined,'db.theme=this.value;save();render()')}</details>
 <details><summary>Datensicherung</summary><p>Letzter Export gestartet am ${db.last?date(db.last):'–'}</p><p>Die Datei enthält deine Noten im Klartext. Speichere sie an einem privaten Ort.</p>${btn('Sicherung erstellen','backup()','primary')}<label>Aus Sicherung wiederherstellen<input type="file" accept=".json" onchange="restore(this.files[0])"></label><p>${btn('Alle Daten zurücksetzen','resetAll()')}</p></details>
-<details><summary>Über gandalf. · Version 1.0.5</summary><p>Lege unter „Note eingeben“ deine Leistungen an. Tippe in der Übersicht auf ein Fach, um Noten zu ändern oder zu löschen. Der Gesamtschnitt gewichtet alle aktiven Fächer mit Noten gleich.</p><p>Die App sendet keine Noten an einen Server. Beim Laden oder Aktualisieren erhält der Webhost Verbindungsdaten. Wenn du Websitedaten löschst oder die App entfernst, können lokale Noten verloren gehen.</p><p>In Version 1.0.5 kannst du im Notenplaner deine gewünschte Zeugnisnote auswählen.</p>${btn('Nach Updates suchen','checkUpdate()')}</details>`}
+${retriesEnabled()?`<details><summary>Wiederholungen</summary><p>In welchen Fächern darfst du schriftliche, mündliche und praktische Leistungen einmal wiederholen?</p>${db.ids.map(i=>`<label class="row"><input type="checkbox" ${allowed(i)?'checked':''} onchange="toggleRetry(${i},this.checked)"><span class="grow">${sn(i)}</span></label>`).join('')}<small>Bereits erfasste Wiederholungen bleiben gewertet.</small></details>`:''}
+<details><summary>Über gandalf. · Version 1.0.10</summary><p>Lege unter „Note eingeben“ deine Leistungen an. Tippe in der Übersicht auf ein Fach, um Noten zu ändern oder zu löschen. Der Gesamtschnitt gewichtet alle aktiven Fächer mit Noten gleich.</p><p>Die App sendet keine Noten an einen Server. Beim Laden oder Aktualisieren erhält der Webhost Verbindungsdaten. Wenn du Websitedaten löschst oder die App entfernst, können lokale Noten verloren gehen.</p><p>Der Reiter „Proben wiederholen“ zeigt alle besseren Zeugnisprognosen und die erste unveränderte Prognose. Über „Bearbeiten“ kannst du die Wiederholung in den Klassen 5 bis 8 eintragen. In Klasse 9 sind Wiederholungen ausgeschlossen.</p>${btn('Nach Updates suchen','checkUpdate()')}</details>`}
 function keep(){save();render();$('details').open=true}
 function move(n,d){db.ids.splice(n+d,0,db.ids.splice(n,1)[0]);keep()}
 function hideSubject(i){if(requiredIds.includes(i))return;if(db.ids.length<2)return msg('Ein Fach muss aktiv bleiben.');db.ids=db.ids.filter(x=>x!==i);keep()}
@@ -195,7 +313,7 @@ function addSubject(){let s=$('#custom').value.trim();if(!s||subjects.concat(db.
 function backup(){db.last=today();save();let a=document.createElement('a');a.download='gandalf-'+today()+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);render();document.querySelectorAll('details')[3].open=true}
 function valid(x){
 let q=x.qa,ok=i=>Number.isInteger(i)&&i>=0&&i<subjects.length+x.custom.length,day=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d),obj=o=>o&&o.constructor===Object
-return x.version===1&&x.ready===true&&Number.isInteger(x.year)&&classes.includes(x.cl)&&typeof x.alias==='string'&&typeof x.show==='boolean'&&Array.isArray(x.custom)&&x.custom.every(t=>typeof t==='string')&&Array.isArray(x.ids)&&x.ids.length&&x.ids.every(ok)&&new Set(x.ids).size===x.ids.length&&Array.isArray(x.marks)&&x.marks.every(m=>ok(m.s)&&grades.includes(m.g)&&weights.includes(m.w)&&kinds.includes(m.k)&&day(m.d)&&typeof m.t==='string')&&obj(x.goals)&&Object.values(x.goals).every(v=>Number.isFinite(v)&&v>=1&&v<=6)&&(!x.last||day(x.last))&&Array.isArray(q.choices)&&q.choices.length===4&&q.choices.every((i,n)=>[[0,15],[2,3,4],[9,10,11,12,13,14],[6,7,8]][n].includes(i))&&[q.p,q.j,q.extra??{}].every(o=>obj(o)&&Object.values(o).every(v=>grades.includes(v)))}
+return x.version===1&&x.ready===true&&Number.isInteger(x.year)&&classes.includes(x.cl)&&typeof x.alias==='string'&&typeof x.show==='boolean'&&Array.isArray(x.custom)&&x.custom.every(t=>typeof t==='string')&&Array.isArray(x.ids)&&x.ids.length&&x.ids.every(ok)&&new Set(x.ids).size===x.ids.length&&Array.isArray(x.marks)&&x.marks.every(m=>ok(m.s)&&grades.includes(m.g)&&weights.includes(m.w)&&kinds.includes(m.k)&&day(m.d)&&typeof m.t==='string'&&(m.retry===undefined||obj(m.retry)&&grades.includes(m.retry.g)&&day(m.retry.d)&&m.retry.d>=m.d))&&(x.disabledRetries===undefined||Array.isArray(x.disabledRetries)&&x.disabledRetries.every(ok))&&obj(x.goals)&&Object.values(x.goals).every(v=>Number.isFinite(v)&&v>=1&&v<=6)&&(!x.last||day(x.last))&&Array.isArray(q.choices)&&q.choices.length===4&&q.choices.every((i,n)=>[[0,15],[2,3,4],[9,10,11,12,13,14],[6,7,8]][n].includes(i))&&[q.p,q.j,q.extra??{}].every(o=>obj(o)&&Object.values(o).every(v=>grades.includes(v)))}
 async function restore(file){if(!file)return;try{let x=JSON.parse(await file.text());if(!valid(x))throw Error();if(confirm('Alle aktuellen Daten durch die Sicherung ersetzen?')){db=ensureRequired(x);sim=[];save();go(0)}}catch{msg('Ungültige Sicherungsdatei.')}}
 function resetAll(){if(confirm('Wirklich alle Noten, Ziele und Einstellungen löschen?')&&confirm('Ohne Sicherung ist das endgültig. Jetzt löschen?')){localStorage.removeItem(key);location.reload()}}
 
@@ -205,5 +323,5 @@ function activate(){if(confirm('Ungespeicherte Eingaben gehen verloren. Jetzt ne
 async function checkUpdate(){if(!reg)return msg('Updates benötigen die installierbare HTTPS-Version.');try{await reg.update();offer();if(!reg.waiting)msg(reg.installing?'Update wird geladen':'Kein neues Update gefunden')}catch{msg('Updateprüfung derzeit nicht möglich.')}}
 if(db.ready)render();else setup()
 if('serviceWorker' in navigator&&location.protocol!=='file:'&&/\/(index.html)?$/.test(location.pathname)){
-navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{reg=r;offer();const monitor=()=>reg.installing?.addEventListener('statechange',()=>setTimeout(offer,150));monitor();reg.addEventListener('updatefound',monitor);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});return navigator.serviceWorker.ready}).then(()=>{onlineReady=true;$('footer').textContent='gandalf. · Version 1.0.5 · Offline bereit'}).catch(()=>msg('Offline-Speicherung nicht verfügbar.'))}
+navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{reg=r;offer();const monitor=()=>reg.installing?.addEventListener('statechange',()=>setTimeout(offer,150));monitor();reg.addEventListener('updatefound',monitor);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});return navigator.serviceWorker.ready}).then(()=>{onlineReady=true;$('footer').textContent='gandalf. · Version 1.0.10 · Offline bereit'}).catch(()=>msg('Offline-Speicherung nicht verfügbar.'))}
 </script></body></html>
